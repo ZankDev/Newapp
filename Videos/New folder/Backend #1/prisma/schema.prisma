@@ -1,0 +1,298 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// 1) User - authentication and profile
+model User {
+  id                    String    @id @default(uuid()) @db.Char(36)
+  phoneNumber           String? // Raw digits (nullable for migration)
+  countryCode           String    @default("+972")
+  phoneE164             String?   @unique // Normalized E.164 format
+  firstName             String?
+  lastName              String?
+  email                 String?
+  isVerified            Boolean   @default(false)
+  registrationCompleted Boolean   @default(false)
+  role                  UserRole? @default(USER) // Internal admin field, not in API spec
+  backupContactName     String?
+  backupContactPhone    String? // Store E.164 if present
+  backupContactCountry  String?
+  subscriptionPlan      String?
+  metadata              Json? // Free-form JSON
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  // Relations
+  messages      Message[]
+  folders       Folder[]
+  attachments   Attachment[]
+  otpSessions   OtpSession[]
+  subscriptions Subscription[]
+  sessions      Session[]
+  apiLogs       ApiLog[]
+  payments      Payment[]
+
+  @@index([phoneE164])
+  @@index([subscriptionPlan])
+  @@index([createdAt])
+  @@index([role])
+  @@map("users")
+}
+
+// 2) OTP Sessions - for login/verification
+model OtpSession {
+  id          String   @id @default(uuid()) @db.Char(36)
+  sessionId   String   @unique // String returned to client
+  phoneNumber String
+  phoneE164   String?
+  otpCodeHash String // Hashed OTP (don't store plain text)
+  otpCodePlain String? // Plain OTP code (temporary, for admin debugging only)
+  expiresAt   DateTime
+  attempts    Int      @default(0)
+  consumed    Boolean  @default(false)
+  userId      String?  @db.Char(36) // Link to user if verified
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+  @@index([phoneE164])
+  @@index([phoneNumber])
+  @@index([expiresAt])
+  @@map("otp_sessions")
+}
+
+// 3) Messages - core message records
+model Message {
+  id               String        @id @default(uuid()) @db.Char(36)
+  userId           String        @db.Char(36)
+  type             MessageType
+  title            String?
+  content          Json? // Flexible content per type (JSON)
+  recipient        String? // Simple string or could be JSON for multiple
+  scheduledAt      DateTime?
+  status           MessageStatus @default(DRAFT)
+  folderId         String?       @db.Char(36)
+  attachmentsCount Int           @default(0)
+  sentAt           DateTime?
+  metadata         Json? // Extra fields (JSON)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  // Relations
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder      Folder?      @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  attachments Attachment[]
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([userId, scheduledAt])
+  @@index([status])
+  @@index([scheduledAt])
+  @@map("messages")
+}
+
+// 4) Attachments - metadata for uploaded files
+model Attachment {
+  id              String   @id @default(uuid()) @db.Char(36)
+  messageId       String   @db.Char(36)
+  userId          String   @db.Char(36)
+  storageProvider String? // s3/gcs
+  url             String
+  filename        String?
+  contentType     String?
+  sizeBytes       BigInt?
+  metadata        Json?
+  createdAt       DateTime @default(now())
+
+  // Relations
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([userId])
+  @@map("attachments")
+}
+
+// 5) Folders - user-defined folders (UI organization)
+model Folder {
+  id        String   @id @default(uuid()) @db.Char(36)
+  userId    String   @db.Char(36)
+  name      String
+  color     String?
+  icon      String?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("folders")
+}
+
+// 6) Plans - catalog of available plans
+model Plan {
+  id            String   @id @default(uuid()) @db.Char(36)
+  planId        String   @unique // e.g., 'basic','standard','premium'
+  displayName   String
+  messagesLimit Int
+  priceCents    Int? // Price in cents
+  priceDisplay  String?
+  features      Json? // Features as JSON
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([planId])
+  @@index([isActive])
+  @@map("plans")
+}
+
+// 7) Subscriptions - user's active subscriptions
+model Subscription {
+  id        String    @id @default(uuid()) @db.Char(36)
+  userId    String    @db.Char(36)
+  planId    String? // Reference to plan.planId (text) - relation handled in app code
+  active    Boolean   @default(true)
+  startedAt DateTime  @default(now())
+  expiresAt DateTime?
+  metadata  Json?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([planId])
+  @@index([active])
+  @@index([expiresAt])
+  @@map("subscriptions")
+}
+
+// 8) Settings - key-value configuration store
+model AppSetting {
+  id        String   @id @default(uuid()) @db.Char(36)
+  key       String   @unique
+  value     Json // JSON for flexible value types
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}
+
+// 9) Folder Colors - predefined folder colors
+model FolderColor {
+  id        String   @id @default(uuid()) @db.Char(36)
+  name      String   @unique
+  hexCode   String
+  createdAt DateTime @default(now())
+
+  @@map("folder_colors")
+}
+
+// 10) Sessions - auth tokens for persistence
+model Session {
+  id         String   @id @default(uuid()) @db.Char(36)
+  userId     String   @db.Char(36)
+  tokenHash  String // Hashed token
+  deviceInfo Json? // Device information as JSON
+  lastUsed   DateTime @default(now())
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// 11) API Logs - for monitoring API usage
+model ApiLog {
+  id           String   @id @default(uuid()) @db.Char(36)
+  userId       String?  @db.Char(36)
+  method       String
+  path         String
+  statusCode   Int
+  durationMs   Int?
+  ipAddress    String?
+  userAgent    String?
+  requestBody  Json?
+  responseBody Json?
+  createdAt    DateTime @default(now())
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([method])
+  @@index([path])
+  @@index([statusCode])
+  @@index([createdAt])
+  @@map("api_logs")
+}
+
+// 12) Payments - payment transactions
+model Payment {
+  id            String        @id @default(uuid()) @db.Char(36)
+  userId        String        @db.Char(36)
+  amount        Float
+  currency      String        @default("USD")
+  status        PaymentStatus @default(PENDING)
+  planId        String?
+  planName      String?
+  transactionId String?       @unique
+  metadata      Json?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([transactionId])
+  @@index([createdAt])
+  @@map("payments")
+}
+
+// Enums
+enum UserRole {
+  USER
+  ADMIN
+  MODERATOR
+}
+
+enum MessageType {
+  TEXT
+  VIDEO
+  AUDIO
+  PHOTO
+  LETTER
+}
+
+enum MessageStatus {
+  DRAFT
+  SCHEDULED
+  SENT
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}

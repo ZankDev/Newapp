@@ -1,0 +1,19 @@
+node_modules
+npm-debug.log
+.env
+.env.local
+.env.*.local
+dist
+.git
+.gitignore
+*.md
+!README.md
+.DS_Store
+*.log
+coverage
+.nyc_output
+.vscode
+.idea
+# IMPORTANT: Keep package-lock.json for npm ci
+# package-lock.json
+

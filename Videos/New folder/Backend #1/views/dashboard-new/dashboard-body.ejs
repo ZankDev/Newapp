@@ -1,0 +1,314 @@
+<div class="page-header">
+    <h1 class="page-title">דשבורד ראשי</h1>
+</div>
+
+<!-- OTP Status Card -->
+<div class="stats-card">
+    <div style="font-size: 14px; color: #666666; margin-bottom: 10px;">קוד OTP אחרון</div>
+    <div style="font-size: 36px; font-weight: 600; letter-spacing: 3px; font-family: 'Courier New', monospace; margin-bottom: 10px;">
+        <%= typeof lastOtp !== 'undefined' && lastOtp ? lastOtp.code : '------' %>
+    </div>
+    <div style="font-size: 12px; color: #666666;">
+        <% if (typeof lastOtp !== 'undefined' && lastOtp && lastOtp.expiresAt) { 
+            const now = new Date();
+            const expires = new Date(lastOtp.expiresAt);
+            const diff = Math.max(0, Math.floor((expires - now) / 1000));
+            const minutes = Math.floor(diff / 60);
+            const seconds = diff % 60;
+        %>
+            יפוג בעוד <%= minutes %>:<%= seconds < 10 ? '0' : '' %><%= seconds %> דקות
+        <% } else { %>
+            אין קוד פעיל
+        <% } %>
+    </div>
+</div>
+
+<!-- Stats Grid -->
+<div class="row">
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-label">סך כל המשתמשים</div>
+            <div class="stats-number"><%= stats.totalUsers || 0 %></div>
+            <div style="font-size: 12px; color: #666666; margin-top: 5px;">
+                +<%= stats.newUsersToday || 0 %> היום
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-label">הודעות שנשלחו</div>
+            <div class="stats-number"><%= stats.totalMessages || 0 %></div>
+            <div style="font-size: 12px; color: #666666; margin-top: 5px;">
+                +<%= stats.messagesToday || 0 %> היום
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-label">הכנסות כוללות</div>
+            <div class="stats-number">$<%= stats.totalRevenue || 0 %></div>
+            <div style="font-size: 12px; color: #666666; margin-top: 5px;">
+                +$<%= stats.revenueToday || 0 %> היום
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-label">קריאות API</div>
+            <div class="stats-number"><%= stats.apiCalls || 0 %></div>
+            <div style="font-size: 12px; color: #666666; margin-top: 5px;">
+                +<%= stats.apiCallsToday || 0 %> היום
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mt-4">
+    <div class="col-md-8">
+        <div class="stats-card">
+            <h5 style="font-weight: 600; margin-bottom: 20px; color: #000000; font-size: 16px;">
+                סטטיסטיקות שבועיות
+            </h5>
+            <div class="chart-container">
+                <canvas id="weeklyChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="stats-card">
+            <h5 style="font-weight: 600; margin-bottom: 20px; color: #000000; font-size: 16px;">
+                פילוח משתמשים
+            </h5>
+            <div class="chart-container">
+                <canvas id="userChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Online Users & Recent Activity -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="stats-card">
+            <h5 style="font-weight: 600; margin-bottom: 20px; color: #000000; font-size: 16px;">
+                <span style="display: inline-block; width: 10px; height: 10px; background: #48bb78; border-radius: 50%; margin-left: 8px; animation: pulse 2s infinite;"></span>
+                משתמשים מחוברים עכשיו
+            </h5>
+            <div id="onlineUsersList" style="max-height: 400px; overflow-y: auto;">
+                <div style="text-align: center; color: #666666; padding: 20px;">טוען...</div>
+            </div>
+            <style>
+                @keyframes pulse {
+                    0%, 100% { opacity: 1; }
+                    50% { opacity: 0.5; }
+                }
+            </style>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="stats-card">
+            <h5 style="font-weight: 600; margin-bottom: 20px; color: #000000; font-size: 16px;">
+                משתמשים אחרונים
+            </h5>
+            <div class="list-group list-group-flush">
+                <% if (recentUsers && recentUsers.length > 0) { 
+                    recentUsers.slice(0, 5).forEach(function(user) { %>
+                <div class="list-group-item border-0" style="padding: 15px 0; border-bottom: 1px solid #e0e0e0 !important;">
+                    <div class="d-flex align-items-center">
+                        <div class="user-avatar" style="width: 35px; height: 35px;">
+                            <%= (user.firstName ? user.firstName.charAt(0) : 'U') + (user.lastName ? user.lastName.charAt(0) : '') %>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div style="font-weight: 500; color: #000000;">
+                                <%= user.firstName || 'User' %> <%= user.lastName || '' %>
+                            </div>
+                            <div style="font-size: 13px; color: #666666;">
+                                <%= user.phoneNumber || user.phoneE164 || 'N/A' %>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <% }); } else { %>
+                <div style="text-align: center; padding: 40px; color: #999999;">
+                    <div>אין משתמשים חדשים</div>
+                </div>
+                <% } %>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="stats-card">
+            <h5 style="font-weight: 600; margin-bottom: 20px; color: #000000; font-size: 16px;">
+                תשלומים אחרונים
+            </h5>
+            <div class="list-group list-group-flush">
+                <% if (recentPayments && recentPayments.length > 0) { 
+                    recentPayments.slice(0, 5).forEach(function(payment) { %>
+                <div class="list-group-item border-0" style="padding: 15px 0; border-bottom: 1px solid #e0e0e0 !important;">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <div style="font-weight: 500; color: #000000;">
+                                $<%= payment.amount %>
+                            </div>
+                            <div style="font-size: 13px; color: #666666;">
+                                <%= payment.user ? (payment.user.firstName + ' ' + (payment.user.lastName || '')) : 'N/A' %>
+                            </div>
+                        </div>
+                        <span style="padding: 4px 8px; border-radius: 4px; font-size: 12px; background: <%= payment.status === 'COMPLETED' ? '#000000' : payment.status === 'PENDING' ? '#666666' : '#cccccc' %>; color: <%= payment.status === 'COMPLETED' ? 'white' : 'white' %>;">
+                            <%= payment.status === 'COMPLETED' ? 'הושלם' : payment.status === 'PENDING' ? 'ממתין' : 'נכשל' %>
+                        </span>
+                    </div>
+                </div>
+                <% }); } else { %>
+                <div style="text-align: center; padding: 40px; color: #999999;">
+                    <div>אין תשלומים אחרונים</div>
+                </div>
+                <% } %>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+window.addEventListener('load', function() {
+    if (typeof Chart === 'undefined') {
+        console.error('Chart.js is not loaded');
+        return;
+    }
+    
+    // Weekly Chart
+    const weeklyChartEl = document.getElementById('weeklyChart');
+    if (!weeklyChartEl) {
+        console.error('weeklyChart element not found');
+        return;
+    }
+    
+    const weeklyCtx = weeklyChartEl.getContext('2d');
+    const weeklyData = <%= JSON.stringify(weeklyStats ? weeklyStats : { users: [0,0,0,0,0,0,0], messages: [0,0,0,0,0,0,0] }) %>;
+    
+    console.log('Weekly data:', weeklyData);
+    
+    new Chart(weeklyCtx, {
+    type: 'line',
+    data: {
+        labels: ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'],
+        datasets: [{
+            label: 'משתמשים חדשים',
+            data: weeklyData.users || [0,0,0,0,0,0,0],
+            borderColor: '#000000',
+            backgroundColor: 'rgba(0, 0, 0, 0.05)',
+            tension: 0.4,
+            fill: true,
+            borderWidth: 2
+        }, {
+            label: 'הודעות',
+            data: weeklyData.messages || [0,0,0,0,0,0,0],
+            borderColor: '#666666',
+            backgroundColor: 'rgba(0, 0, 0, 0.05)',
+            tension: 0.4,
+            fill: true,
+            borderWidth: 2
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                display: true,
+                position: 'top',
+                align: 'end',
+                rtl: true,
+                labels: {
+                    color: '#000000',
+                    usePointStyle: false
+                }
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                grid: {
+                    color: '#e0e0e0'
+                },
+                ticks: {
+                    color: '#666666'
+                }
+            },
+            x: {
+                grid: {
+                    display: false
+                },
+                ticks: {
+                    color: '#666666'
+                }
+            }
+        }
+    }
+});
+
+    // User Distribution Chart
+    const userChartEl = document.getElementById('userChart');
+    if (!userChartEl) {
+        console.error(' second Chart element not found');
+        return;
+    }
+    
+    const userCtx = userChartEl.getContext('2d');
+    const userDistData = <%= JSON.stringify(userDistribution || [0,0,0,0]) %>;
+    
+    new Chart(userCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['חינם', 'בסיסי', 'פרימיום', 'אנטרפרייז'],
+        datasets: [{
+            data: userDistData,
+            backgroundColor: [
+                '#000000',
+                '#333333',
+                '#666666',
+                '#999999'
+            ],
+            borderWidth: 0
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom',
+                rtl: true,
+                labels: {
+                    color: '#000000',
+                    usePointStyle: false
+                }
+            }
+        }
+    }
+});
+}); // End window load
+
+<% if (typeof lastOtp !== 'undefined' && lastOtp && lastOtp.expiresAt) { %>
+setInterval(function() {
+    const now = new Date();
+    const expires = new Date('<%= lastOtp.expiresAt %>');
+    const diff = Math.max(0, Math.floor((expires - now) / 1000));
+    const minutes = Math.floor(diff / 60);
+    const seconds = diff % 60;
+    const timerEl = document.querySelector('.stats-card [style*="font-size: 12px"]');
+    if (timerEl && diff > 0) {
+        timerEl.innerHTML = 'יפוג בעוד ' + minutes + ':' + (seconds < 10 ? '0' : '') + seconds + ' דקות';
+    } else if (timerEl) {
+        timerEl.innerHTML = 'פג תוקף';
+    }
+}, 1000);
+<% } %>
+</script>
