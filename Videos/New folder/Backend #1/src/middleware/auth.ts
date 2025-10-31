@@ -11,7 +11,12 @@ export const requireAuth = async (
     const userId = req.session?.userId;
 
     if (!userId) {
-      res.status(401).json({ error: 'Unauthorized' });
+      // For dashboard routes, redirect to login instead of JSON error
+      if (req.path.startsWith('/dashboard')) {
+        res.redirect('/login');
+      } else {
+        res.status(401).json({ error: 'Unauthorized' });
+      }
       return;
     }
 
@@ -33,14 +38,25 @@ export const requireAuth = async (
     });
 
     if (!user || !user.isVerified) {
-      res.status(401).json({ error: 'Unauthorized' });
+      // For dashboard routes, redirect to login instead of JSON error
+      if (req.path.startsWith('/dashboard')) {
+        res.redirect('/login');
+      } else {
+        res.status(401).json({ error: 'Unauthorized' });
+      }
       return;
     }
 
     req.user = user as any;
     next();
-  } catch (error) {
-    res.status(500).json({ error: 'Internal server error' });
+  } catch (error: any) {
+    console.error('Error in requireAuth middleware:', error);
+    // For dashboard routes, redirect to login on error
+    if (req.path.startsWith('/dashboard')) {
+      res.redirect('/login');
+    } else {
+      res.status(500).json({ error: 'Internal server error' });
+    }
   }
 };
 
@@ -49,10 +65,24 @@ export const requireAdmin = (
   res: Response,
   next: NextFunction
 ): void => {
-  if (!req.user || req.user.role !== 'ADMIN') {
-    res.status(403).json({ error: 'Forbidden: Admin access required' });
-    return;
+  try {
+    if (!req.user || req.user.role !== 'ADMIN') {
+      // For dashboard routes, redirect to login instead of JSON error
+      if (req.path.startsWith('/dashboard')) {
+        res.redirect('/login');
+      } else {
+        res.status(403).json({ error: 'Forbidden: Admin access required' });
+      }
+      return;
+    }
+    next();
+  } catch (error: any) {
+    console.error('Error in requireAdmin middleware:', error);
+    if (req.path.startsWith('/dashboard')) {
+      res.redirect('/login');
+    } else {
+      res.status(500).json({ error: 'Internal server error' });
+    }
   }
-  next();
 };
 

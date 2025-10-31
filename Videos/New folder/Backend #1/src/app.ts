@@ -32,6 +32,12 @@ const app: Express = express();
 // Trust proxy - Railway uses a reverse proxy
 app.set('trust proxy', 1);
 
+// Early request logging middleware (before anything else)
+app.use((req, res, next) => {
+  console.log(`📥 ${req.method} ${req.path} - IP: ${req.ip}`);
+  next();
+});
+
 // Security middleware
 app.use(helmet({
   contentSecurityPolicy: false, // Allow inline scripts for EJS templates
@@ -124,24 +130,37 @@ app.use('/api', mobileSettingsRoutes); // Settings & folder colors
 
 // Home route
 app.get('/', (req, res) => {
-  if (req.session?.userId) {
-    res.redirect('/dashboard');
-  } else {
-    res.redirect('/login');
+  try {
+    if (req.session?.userId) {
+      res.redirect('/dashboard');
+    } else {
+      res.redirect('/login');
+    }
+  } catch (error: any) {
+    console.error('Error in home route:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 // Login page
 app.get('/login', (req, res) => {
-  if (req.session?.userId) {
-    res.redirect('/dashboard');
-    return;
+  try {
+    if (req.session?.userId) {
+      res.redirect('/dashboard');
+      return;
+    }
+    res.render('auth/login-rtl', {
+      title: 'Login',
+      error: req.flash('error'),
+      success: req.flash('success'),
+    });
+  } catch (error: any) {
+    console.error('Error rendering login page:', error);
+    res.status(500).json({ 
+      error: 'Internal server error',
+      message: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
   }
-  res.render('auth/login-rtl', {
-    title: 'Login',
-    error: req.flash('error'),
-    success: req.flash('success'),
-  });
 });
 
 // Register page
@@ -159,14 +178,26 @@ app.get('/register', (req, res) => {
 
 // 404 handler - must be before error handler
 app.use((req, res, next) => {
-  res.status(404).json({
-    error: 'Not Found',
-    message: `Route ${req.method} ${req.path} not found`,
-  });
+  try {
+    res.status(404).json({
+      error: 'Not Found',
+      message: `Route ${req.method} ${req.path} not found`,
+    });
+  } catch (error: any) {
+    console.error('Error in 404 handler:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
 });
 
-// Error handler - must be last
-app.use(errorHandler);
+// Error handler - must be last (Express recognizes 4-parameter functions as error handlers)
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  console.error('🚨 Unhandled error in Express:', err);
+  console.error('Stack:', err?.stack);
+  console.error('Request:', req.method, req.path);
+  
+  // Call the error handler
+  errorHandler(err, req, res, next);
+});
 
 export default app;
 
