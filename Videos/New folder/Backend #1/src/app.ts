@@ -29,6 +29,9 @@ declare module 'express-session' {
 
 const app: Express = express();
 
+// Trust proxy - Railway uses a reverse proxy
+app.set('trust proxy', 1);
+
 // Security middleware
 app.use(helmet({
   contentSecurityPolicy: false, // Allow inline scripts for EJS templates
@@ -69,9 +72,12 @@ app.use(
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: config.nodeEnv === 'production',
+      // Only set secure if we're behind a proxy (Railway) with HTTPS
+      // Railway handles HTTPS termination, so secure should be true
+      secure: config.nodeEnv === 'production' && process.env.RAILWAY_PUBLIC_DOMAIN ? true : false,
       httpOnly: true,
       maxAge: 24 * 60 * 60 * 1000, // 24 hours
+      sameSite: 'lax', // Help with CSRF protection
     },
   })
 );
@@ -85,6 +91,15 @@ app.set('views', path.join(__dirname, '../views'));
 
 // Static files
 app.use('/public', express.static(path.join(__dirname, '../public')));
+
+// Health check endpoint for Railway
+app.get('/health', (req, res) => {
+  res.status(200).json({ 
+    status: 'ok', 
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime()
+  });
+});
 
 // API Logging middleware (for API routes only)
 app.use('/api', apiLogger);
@@ -142,7 +157,15 @@ app.get('/register', (req, res) => {
   });
 });
 
-// Error handler
+// 404 handler - must be before error handler
+app.use((req, res, next) => {
+  res.status(404).json({
+    error: 'Not Found',
+    message: `Route ${req.method} ${req.path} not found`,
+  });
+});
+
+// Error handler - must be last
 app.use(errorHandler);
 
 export default app;

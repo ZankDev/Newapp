@@ -73,12 +73,31 @@ const startServer = async (): Promise<void> => {
     // Start server
     // Listen on 0.0.0.0 to accept connections from Railway's load balancer
     const host = '0.0.0.0';
-    httpServer.listen(config.port, host, () => {
-      console.log(`🚀 Server running on http://${host}:${config.port}`);
+    const port = config.port;
+    
+    console.log(`🔧 Server configuration:`);
+    console.log(`   Host: ${host}`);
+    console.log(`   Port: ${port}`);
+    console.log(`   PORT env var: ${process.env.PORT || 'not set'}`);
+    console.log(`   NODE_ENV: ${config.nodeEnv}`);
+    
+    httpServer.listen(port, host, () => {
+      console.log(`🚀 Server running on http://${host}:${port}`);
       console.log(`📊 Environment: ${config.nodeEnv}`);
-      console.log(`📝 Dashboard: http://${host}:${config.port}/dashboard`);
-      console.log(`🔌 WebSocket: ws://${host}:${config.port}/socket.io`);
+      console.log(`📝 Dashboard: http://${host}:${port}/dashboard`);
+      console.log(`🔌 WebSocket: ws://${host}:${port}/socket.io`);
       console.log(`🌐 Public URL: ${process.env.RAILWAY_PUBLIC_DOMAIN || 'Not set'}`);
+      console.log(`✅ Server is ready to accept connections`);
+    });
+    
+    // Handle server errors
+    httpServer.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'EADDRINUSE') {
+        console.error(`❌ Port ${port} is already in use`);
+      } else {
+        console.error('❌ Server error:', error);
+      }
+      process.exit(1);
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error);
@@ -86,6 +105,20 @@ const startServer = async (): Promise<void> => {
     process.exit(1);
   }
 };
+
+// Handle uncaught exceptions
+process.on('uncaughtException', (error: Error) => {
+  console.error('❌ Uncaught Exception:', error);
+  console.error('Stack:', error.stack);
+  // Don't exit immediately - let Railway handle it
+});
+
+// Handle unhandled promise rejections
+process.on('unhandledRejection', (reason: any, promise: Promise<any>) => {
+  console.error('❌ Unhandled Rejection at:', promise);
+  console.error('Reason:', reason);
+  // Don't exit immediately - let Railway handle it
+});
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
