@@ -98,12 +98,26 @@ app.set('views', path.join(__dirname, '../views'));
 // Static files
 app.use('/public', express.static(path.join(__dirname, '../public')));
 
-// Health check endpoint for Railway
+// Health check endpoint for Railway (must be before any auth middleware)
 app.get('/health', (req, res) => {
+  try {
+    res.status(200).json({ 
+      status: 'ok', 
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime(),
+      message: 'Server is healthy'
+    });
+  } catch (error: any) {
+    console.error('Health check error:', error);
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// Simple root endpoint for testing (before auth)
+app.get('/ping', (req, res) => {
   res.status(200).json({ 
-    status: 'ok', 
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime()
+    message: 'pong',
+    timestamp: new Date().toISOString()
   });
 });
 
