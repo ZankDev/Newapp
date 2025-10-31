@@ -74,20 +74,24 @@ const startServer = async (): Promise<void> => {
     // Listen on 0.0.0.0 to accept connections from Railway's load balancer
     const host = '0.0.0.0';
     const port = config.port;
-    
-    console.log(`🔧 Server configuration:`);
+
+    console.log('🔧 Server configuration:');
     console.log(`   Host: ${host}`);
     console.log(`   Port: ${port}`);
     console.log(`   PORT env var: ${process.env.PORT || 'not set'}`);
     console.log(`   NODE_ENV: ${config.nodeEnv}`);
     
+    if (process.env.APP_PORT && process.env.APP_PORT !== process.env.PORT) {
+      console.warn(`⚠️  APP_PORT (${process.env.APP_PORT}) ignored. Using PORT (${process.env.PORT}) for Railway.`);
+    }
+
     httpServer.listen(port, host, () => {
-      console.log(`🚀 Server running on http://${host}:${port}`);
-      console.log(`📊 Environment: ${config.nodeEnv}`);
-      console.log(`📝 Dashboard: http://${host}:${port}/dashboard`);
-      console.log(`🔌 WebSocket: ws://${host}:${port}/socket.io`);
-      console.log(`🌐 Public URL: ${process.env.RAILWAY_PUBLIC_DOMAIN || 'Not set'}`);
-      console.log(`✅ Server is ready to accept connections`);
+      console.log(`[server] Listening on http://${host}:${port}`);
+      console.log(`[server] Environment: ${config.nodeEnv}`);
+      console.log(`[server] Dashboard: http://${host}:${port}/dashboard`);
+      console.log(`[server] WebSocket: ws://${host}:${port}/socket.io`);
+      console.log(`[server] Public URL: ${process.env.RAILWAY_PUBLIC_DOMAIN || 'Not set'}`);
+      console.log('[server] Ready to accept connections');
     });
     
     // Handle server errors
