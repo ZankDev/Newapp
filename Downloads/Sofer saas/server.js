@@ -110,14 +110,23 @@ app.delete('/api/files/:filename', (req, res) => {
 // Check if Ollama is running
 app.get('/api/ollama/status', async (req, res) => {
   try {
-    const response = await fetch('http://localhost:11434/api/tags');
+    const response = await fetch('http://localhost:11434/api/tags', { timeout: 3000 });
     if (response.ok) {
-      res.json({ running: true, message: '✅ Server Ready - Processing Available' });
+      const data = await response.json();
+      const hasModels = data.models && data.models.length > 0;
+      res.json({ 
+        running: true, 
+        message: hasModels ? '✅ Server Ready - Processing Available' : '⏳ Loading models...',
+        models: data.models
+      });
     } else {
       res.json({ running: false, message: '⏳ Server initializing AI model... (4-5 min on first deploy)' });
     }
   } catch (err) {
-    res.json({ running: false, message: '⏳ Server initializing AI model... (4-5 min on first deploy)' });
+    res.json({ 
+      running: false, 
+      message: '⏳ Server initializing AI model... Installing & downloading (4-5 min first time)' 
+    });
   }
 });
 
@@ -250,27 +259,56 @@ async function initializeOllama() {
   try {
     const response = await fetch('http://localhost:11434/api/tags');
     if (response.ok) {
-      console.log('✅ Ollama is running');
+      console.log('✅ Ollama is already running');
       return;
     }
   } catch (err) {
-    console.log('⏳ Ollama not running, starting...');
+    console.log('⏳ Ollama not running, checking installation...');
   }
 
   try {
+    // Check if ollama command exists
+    await execAsync('which ollama');
+    console.log('📍 Ollama found, starting...');
+  } catch (err) {
+    // Ollama not installed, install it on Linux/macOS
     if (process.platform === 'linux' || process.platform === 'darwin') {
-      exec('ollama serve &', { detached: true });
-      console.log('⏳ Waiting for Ollama to initialize...');
+      console.log('📥 Ollama not installed. Installing...');
+      try {
+        await execAsync('curl -fsSL https://ollama.ai/install.sh | sh');
+        console.log('✅ Ollama installed');
+      } catch (installErr) {
+        console.log('⚠️ Install attempt:', installErr.message);
+        // Try alternate method
+        try {
+          await execAsync('apt-get update && apt-get install -y ollama');
+          console.log('✅ Ollama installed via apt');
+        } catch (aptErr) {
+          console.log('⚠️ APT install:', aptErr.message);
+        }
+      }
+    }
+  }
+
+  // Start Ollama service
+  try {
+    if (process.platform === 'linux' || process.platform === 'darwin') {
+      console.log('🚀 Starting Ollama service...');
+      exec('nohup ollama serve > /tmp/ollama.log 2>&1 &');
+      console.log('⏳ Waiting for Ollama to initialize (5 seconds)...');
       await new Promise(r => setTimeout(r, 5000));
       
-      console.log('📦 Pulling Mistral model...');
-      exec('ollama pull mistral', (err) => {
-        if (err) console.log('Model info:', err.message);
-        else console.log('✅ Mistral model ready');
+      console.log('📦 Pulling Mistral model (this may take a few minutes)...');
+      exec('ollama pull mistral', (err, stdout, stderr) => {
+        if (err) {
+          console.log('ℹ️ Model pull in progress or error:', err.message);
+        } else {
+          console.log('✅ Mistral model ready');
+        }
       });
     }
   } catch (err) {
-    console.log('Ollama note:', err.message);
+    console.log('ℹ️ Ollama start note:', err.message);
   }
 }
 
