@@ -112,12 +112,12 @@ app.get('/api/ollama/status', async (req, res) => {
   try {
     const response = await fetch('http://localhost:11434/api/tags');
     if (response.ok) {
-      res.json({ running: true });
+      res.json({ running: true, message: '✅ Server Ready - Processing Available' });
     } else {
-      res.json({ running: false });
+      res.json({ running: false, message: '⏳ Server initializing AI model... (4-5 min on first deploy)' });
     }
   } catch (err) {
-    res.json({ running: false, error: err.message });
+    res.json({ running: false, message: '⏳ Server initializing AI model... (4-5 min on first deploy)' });
   }
 });
 

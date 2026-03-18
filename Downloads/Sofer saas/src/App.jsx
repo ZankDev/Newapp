@@ -144,11 +144,8 @@ export default function DocumentProcessor() {
   const [useLocal, setUseLocal] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [ollamaStatus, setOllamaStatus] = useState(null);
-  const [setupLoading, setSetupLoading] = useState(false);
   const [eta, setEta] = useState(null);
   const [startTime, setStartTime] = useState(null);
-  const [setupStep, setSetupStep] = useState(null);
-  const [downloadUrl, setDownloadUrl] = useState(null);
   const [ollamaInitMessage, setOllamaInitMessage] = useState("");
 
   const inputRef = useRef(null);
@@ -165,15 +162,15 @@ export default function DocumentProcessor() {
         const data = await res.json();
         if (data.running) {
           setOllamaStatus("ready");
-          setOllamaInitMessage("✅ Ollama is ready!");
+          setOllamaInitMessage("✅ Server Ready - Processing Available");
           setUseLocal(true);  // Auto-use server Ollama when ready
         } else {
           setOllamaStatus("offline");
-          setOllamaInitMessage("⏳ Initializing Ollama + downloading Mistral model (~4-5 min on first run)...");
+          setOllamaInitMessage("⏳ Server initializing AI model... (4-5 min on first deploy)");
         }
       } catch {
         setOllamaStatus("error");
-        setOllamaInitMessage("⚠️ Connection issue - trying again...");
+        setOllamaInitMessage("⚠️ Connection checking...");
       }
     };
     checkOllama();
@@ -205,29 +202,8 @@ export default function DocumentProcessor() {
     setFiles((prev) => [...prev, ...items]);
   }, []);
 
-  const autoSetup = async () => {
-    setSetupLoading(true);
-    try {
-      const res = await fetch(`${API_BASE}/ollama/auto-setup`, { method: "POST" });
-      const data = await res.json();
-      setSetupStep(data.step);
-      
-      if (data.step === 'download') {
-        setDownloadUrl(data.downloadUrl);
-        alert(`📥 ${data.status}\n\n${data.instructions}`);
-        window.open(data.downloadUrl, "_blank");
-      } else if (data.step === 'starting') {
-        alert(data.status);
-        setTimeout(() => setOllamaStatus("ready"), 3000);
-      } else if (data.step === 'pulling') {
-        alert("✅ Ollama is running! Pulling Mistral model...");
-        setUseLocal(true);
-      }
-    } catch (err) {
-      alert("❌ Error: " + err.message);
-    }
-    setSetupLoading(false);
-  };
+  // Server auto-initializes Ollama on hosting deployment
+  // No manual setup needed on user PC
 
   const setupOllama = async () => {
     setSetupLoading(true);
@@ -355,14 +331,7 @@ export default function DocumentProcessor() {
             />
           )}
           
-          {ollamaStatus === "offline" && (
-            <button onClick={autoSetup} disabled={setupLoading} style={{
-              padding: "8px 14px", borderRadius: 8, border: "1px solid #f59e0b", background: "rgba(245,158,11,0.1)",
-              color: "#fbbf24", fontSize: 12, fontWeight: 600, cursor: setupLoading ? "not-allowed" : "pointer"
-            }}>
-              {setupLoading ? "⏳..." : "📥 Setup Ollama"}
-            </button>
-          )}
+          {/* No setup button - server auto-initializes on hosting */}
 
           <div style={{ padding: "8px 12px", borderRadius: 8, background: ollamaStatus === "ready" ? "rgba(74,222,128,0.15)" : "rgba(248,113,113,0.15)", color: ollamaStatus === "ready" ? "#4ade80" : "#f87171", fontSize: 11, fontWeight: 600, minWidth: 200, textAlign: "center" }}>
             {ollamaInitMessage || (ollamaStatus === "ready" ? "🟢 Server Ready" : ollamaStatus === "offline" ? "🔴 Initializing..." : "⚠️ Error")}
